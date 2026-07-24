@@ -1,0 +1,1348 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// 1. Institution Tenant
+model Institution {
+  id           String        @id @default(uuid())
+  name         String
+  code         String        @unique
+  logo         String?
+  address      String
+  contactEmail String
+  contactPhone String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  users        User[]
+  departments  Department[]
+  courses      Course[]
+  reports      Report[]
+  events       Event[]
+  settings     Setting[]
+
+  @@index([code])
+}
+
+// 2. Base User for Authentication
+model User {
+  id              String          @id @default(uuid())
+  email           String          @unique
+  passwordHash    String
+  name            String
+  avatar          String?
+  role            String          // "Super Admin", "Institution Admin", "Faculty", "Student", "Parent"
+  institutionId   String?
+  institution     Institution?    @relation(fields: [institutionId], references: [id])
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  
+  // Relations
+  studentProfile  Student?
+  parentProfile   Parent?
+  facultyProfile  Faculty?
+  
+  sentMessages     Message[]      @relation("SentMessages")
+  receivedMessages Message[]      @relation("ReceivedMessages")
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+  deviceSessions   DeviceSession[]
+  sessions         Session[]
+  certificatesIssued Certificate[] @relation("IssuerRelation")
+
+  @@index([email])
+}
+
+// 3. RBAC Roles
+model Role {
+  id          String           @id @default(uuid())
+  name        String           @unique // "Super Admin", "Institution Admin", etc.
+  description String?
+  permissions RolePermission[]
+}
+
+// 4. RBAC Permissions
+model Permission {
+  id          String           @id @default(uuid())
+  action      String           @unique // e.g. "manage:attendance", "pay:fees"
+  description String?
+  roles       RolePermission[]
+}
+
+// Intermediary Role & Permission mapping
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+// 5. Department under Institution
+model Department {
+  id            String      @id @default(uuid())
+  name          String
+  code          String
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  faculty       Faculty[]
+  students      Student[]
+  courses       Course[]
+
+  @@unique([institutionId, code])
+}
+
+// 6. Courses in Departments
+model Course {
+  id            String      @id @default(uuid())
+  name          String
+  code          String
+  departmentId  String
+  department    Department  @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  subjects      Subject[]
+  classes       Class[]
+
+  @@unique([institutionId, code])
+}
+
+// 7. Subjects in Courses
+model Subject {
+  id          String   @id @default(uuid())
+  name        String
+  code        String
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  creditHours Int
+  classes     Class[]
+}
+
+// 8. Individual Classes / Sections
+model Class {
+  id           String           @id @default(uuid())
+  name         String           // e.g. "Grade 10-A"
+  code         String
+  courseId     String
+  course       Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  subjectId    String
+  subject      Subject          @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  facultyId    String
+  faculty      Faculty          @relation(fields: [facultyId], references: [id])
+  scheduleDays String           // comma-separated days e.g., "Monday,Wednesday"
+  startTime    String
+  endTime      String
+  roomNo       String?
+  createdAt    DateTime         @default(now())
+  
+  attendance   Attendance[]
+  homeworks    Homework[]
+  assignments  Assignment[]
+  videos       Video[]
+  evaluations  PeerEvaluation[]
+  students     StudentClass[]
+}
+
+// 9. Faculty Profile
+model Faculty {
+  id           String      @id @default(uuid())
+  userId       String      @unique
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  designation  String
+  departmentId String
+  department   Department  @relation(fields: [departmentId], references: [id])
+  bio          String?
+  qualification String
+  joiningDate  DateTime
+  classes      Class[]
+  homeworks    Homework[]
+  assignments  Assignment[]
+  videos       Video[]
+
+  // Faculty Management Extensions
+  employeeId          String              @unique
+  employmentType      String              // FULL_TIME, PART_TIME, CONTRACT, GUEST
+  experienceYears     Int                 @default(0)
+  specialization      String?
+  skills              String              @default("[]") // JSON string of skills
+  status              String              @default("ACTIVE") // ACTIVE, INACTIVE, SUSPENDED
+  gender              String
+  dob                 DateTime
+  bloodGroup          String?
+  nationality         String              @default("Indian")
+  maritalStatus       String?
+  address             String
+  emergencyContact    String
+  emergencyPhone      String
+  bankDetailsJson     String              @default("{}") // JSON string of bank details
+  
+  subjects            FacultySubject[]
+  facultyClasses      FacultyClass[]
+  attendanceLogs      FacultyAttendance[]
+  leaveRequests       FacultyLeave[]
+  performanceRecords  FacultyPerformance[]
+  documents           FacultyDocument[]
+  activities          FacultyActivity[]
+  scheduleSlots       FacultySchedule[]
+  timelineLogs        FacultyTimeline[]
+}
+
+// 10. Student Profile
+model Student {
+  id            String                  @id @default(uuid())
+  userId        String                  @unique
+  user          User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentId      String?
+  parent        Parent?                 @relation(fields: [parentId], references: [id])
+  departmentId  String
+  department    Department              @relation(fields: [departmentId], references: [id])
+  rollNumber    String
+  admissionNo   String                  @unique
+  gradeLevel    String
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  
+  attendance    Attendance[]
+  submissionsH  HomeworkSubmission[]
+  submissionsA  AssignmentSubmission[]
+  fees          Fee[]
+  activityLogs  ActivityHours[]
+  evaluatorP    PeerEvaluation[]        @relation("Evaluator")
+  evaluateeP    PeerEvaluation[]        @relation("Evaluatee")
+  certificates  Certificate[]
+  classes       StudentClass[]
+  
+  // Student Management Module Extensions
+  guardianId          String?
+  guardian            Guardian?               @relation(fields: [guardianId], references: [id])
+  documents           StudentDocument[]
+  academic            StudentAcademic?
+  attendanceLogs      StudentAttendance[]
+  feeLedgers          StudentFee[]
+  studentCertificates StudentCertificate[]
+  activities          StudentActivity[]
+  timelineLogs        StudentTimeline[]
+  transfers           StudentTransfer[]
+}
+
+// Implicit student to class enrollment
+model StudentClass {
+  studentId String
+  classId   String
+  student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  class     Class   @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, classId])
+}
+
+// 11. Parent / Guardian Profile
+model Parent {
+  id           String    @id @default(uuid())
+  userId       String    @unique
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profession   String?
+  relationType String    // FATHER, MOTHER, GUARDIAN
+  address      String
+  phone        String
+  students     Student[]
+}
+
+// 12. Attendance Record
+model Attendance {
+  id          String   @id @default(uuid())
+  date        DateTime
+  status      String   // PRESENT, ABSENT, LATE
+  studentId   String
+  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classId     String
+  class       Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  markedBy    String   // User's name/ID who marked it
+  createdAt   DateTime @default(now())
+
+  @@index([date, studentId])
+}
+
+// 13. Homework
+model Homework {
+  id           String               @id @default(uuid())
+  title        String
+  description  String
+  dueDate      DateTime
+  classId      String
+  class        Class                @relation(fields: [classId], references: [id], onDelete: Cascade)
+  facultyId    String
+  faculty      Faculty              @relation(fields: [facultyId], references: [id])
+  createdAt    DateTime             @default(now())
+  
+  // File Fields
+  fileUrl          String?
+  fileName         String?
+  fileSize         Int?
+  mimeType         String?
+  uploadedBy       String?
+  uploadedDate     DateTime?
+  cloudStoragePath String?
+  
+  submissions  HomeworkSubmission[]
+}
+
+// 14. Homework Submission
+model HomeworkSubmission {
+  id               String    @id @default(uuid())
+  homeworkId       String
+  homework         Homework  @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  studentId        String
+  student          Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  submittedAt      DateTime  @default(now())
+  grade            String?
+  feedback         String?
+  
+  // File Fields
+  fileUrl          String
+  fileName         String
+  fileSize         Int
+  mimeType         String
+  uploadedBy       String
+  uploadedDate     DateTime  @default(now())
+  cloudStoragePath String
+}
+
+// 15. Assignments
+model Assignment {
+  id           String                 @id @default(uuid())
+  title        String
+  instructions String
+  maxPoints    Int
+  dueDate      DateTime
+  classId      String
+  class        Class                  @relation(fields: [classId], references: [id], onDelete: Cascade)
+  facultyId    String
+  faculty      Faculty                @relation(fields: [facultyId], references: [id])
+  createdAt    DateTime               @default(now())
+  
+  // File Fields
+  fileUrl          String?
+  fileName         String?
+  fileSize         Int?
+  mimeType         String?
+  uploadedBy       String?
+  uploadedDate     DateTime?
+  cloudStoragePath String?
+  
+  submissions  AssignmentSubmission[]
+}
+
+// 16. Assignment Submission
+model AssignmentSubmission {
+  id               String     @id @default(uuid())
+  assignmentId     String
+  assignment       Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  studentId        String
+  student          Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  submittedAt      DateTime   @default(now())
+  pointsObtained   Int?
+  feedback         String?
+  gradedAt         DateTime?
+  
+  // File Fields
+  fileUrl          String
+  fileName         String
+  fileSize         Int
+  mimeType         String
+  uploadedBy       String
+  uploadedDate     DateTime   @default(now())
+  cloudStoragePath String
+}
+
+// 17. Video Lecture LMS URL
+model Video {
+  id               String    @id @default(uuid())
+  title            String
+  description      String?
+  duration         Int?      // in seconds
+  classId          String
+  class            Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  facultyId        String
+  faculty          Faculty   @relation(fields: [facultyId], references: [id])
+  createdAt        DateTime  @default(now())
+  
+  // File Fields
+  fileUrl          String
+  fileName         String
+  fileSize         Int
+  mimeType         String
+  uploadedBy       String
+  uploadedDate     DateTime  @default(now())
+  cloudStoragePath String
+}
+
+// 18. Fees Account
+model Fee {
+  id          String    @id @default(uuid())
+  title       String    // e.g. "Quarter 2 Tuition Fee"
+  amount      Float
+  dueDate     DateTime
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  status      String    // PENDING, PAID, OVERDUE
+  createdAt   DateTime  @default(now())
+  payments    Payment[]
+}
+
+// 19. Payments Log
+model Payment {
+  id            String   @id @default(uuid())
+  feeId         String
+  fee           Fee      @relation(fields: [feeId], references: [id], onDelete: Cascade)
+  amount        Float
+  transactionId String   @unique
+  status        String   // SUCCESS, FAILED
+  paidAt        DateTime @default(now())
+  method        String   // UPI, CARD, NETBANKING
+}
+
+// 20. Extra Activity Hours
+model ActivityHours {
+  id             String    @id @default(uuid())
+  studentId      String
+  student        Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  activityName   String
+  hoursCount     Int
+  approvalStatus String    // PENDING, APPROVED, REJECTED
+  approvedBy     String?   // Faculty or admin name
+  createdAt      DateTime  @default(now())
+}
+
+// 21. Peer Evaluation
+model PeerEvaluation {
+  id                  String   @id @default(uuid())
+  evaluatorId         String
+  evaluator           Student  @relation("Evaluator", fields: [evaluatorId], references: [id], onDelete: Cascade)
+  evaluateeId         String
+  evaluatee           Student  @relation("Evaluatee", fields: [evaluateeId], references: [id], onDelete: Cascade)
+  classId             String
+  class               Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  scoresJson          String   // JSON string of performance scores
+  qualitativeFeedback String?
+  createdAt           DateTime @default(now())
+}
+
+// 22. Academic/Financial Reports
+model Report {
+  id               String      @id @default(uuid())
+  title            String
+  category         String      // ACADEMIC, FINANCIAL, ATTENDANCE
+  institutionId    String
+  institution      Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdAt        DateTime    @default(now())
+  
+  // File Fields
+  fileUrl          String
+  fileName         String
+  fileSize         Int
+  mimeType         String
+  uploadedBy       String
+  uploadedDate     DateTime    @default(now())
+  cloudStoragePath String
+}
+
+// 23. Real-Time Notification
+model Notification {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  type        String   // INFO, SUCCESS, WARNING, DANGER
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([userId, isRead])
+}
+
+// 24. Messaging
+model Message {
+  id         String   @id @default(uuid())
+  content    String
+  senderId   String
+  sender     User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId String
+  receiver   User     @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  sentAt     DateTime @default(now())
+  isRead     Boolean  @default(false)
+
+  @@index([senderId, receiverId])
+}
+
+// 25. Calendar Event
+model Event {
+  id            String      @id @default(uuid())
+  title         String
+  description   String?
+  startDate     DateTime
+  endDate       DateTime
+  location      String?
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+}
+
+// 26. Certificate
+model Certificate {
+  id               String   @id @default(uuid())
+  title            String
+  issueDate        DateTime @default(now())
+  studentId        String
+  student          Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  issuedById       String
+  issuedBy         User     @relation("IssuerRelation", fields: [issuedById], references: [id])
+  
+  // File Fields
+  fileUrl          String
+  fileName         String
+  fileSize         Int
+  mimeType         String
+  uploadedBy       String
+  uploadedDate     DateTime @default(now())
+  cloudStoragePath String
+}
+
+// 27. Settings configurations
+model Setting {
+  id            String       @id @default(uuid())
+  key           String
+  value         String
+  category      String       // SYSTEM, THEME, GENERAL
+  institutionId String?
+  institution   Institution? @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+
+  @@unique([institutionId, key])
+}
+
+// 28. Security Audit Logs
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String
+  action    String   // e.g. "LOGIN", "ROLE_SWITCH", "PAYMENT"
+  target    String
+  ipAddress String?
+  timestamp DateTime @default(now())
+
+  @@index([userId])
+}
+
+// 29. Device Sessions for single login checks
+model DeviceSession {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token        String   @unique
+  deviceName   String?
+  ipAddress    String?
+  lastActiveAt DateTime @default(now())
+  isExpired    Boolean  @default(false)
+
+  @@index([userId])
+}
+
+// 30. General Web Sessions
+model Session {
+  id           String   @id @default(uuid())
+  sessionToken String   @unique
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  userAgent    String?
+  ipAddress    String?
+  lastActiveAt DateTime @default(now())
+}
+
+// 31. Login Auditing History
+model LoginHistory {
+  id            String   @id @default(uuid())
+  email         String
+  userId        String?
+  institutionId String?
+  status        String   // SUCCESS, FAILED_PASSWORD, FAILED_ROLE, LOCKED
+  ipAddress     String?
+  userAgent     String?
+  browser       String?
+  os            String?
+  deviceName    String?
+  timestamp     DateTime @default(now())
+}
+
+// 32. Password Reset Token Log
+model PasswordReset {
+  id            String   @id @default(uuid())
+  email         String
+  token         String   @unique
+  institutionId String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime @default(now())
+}
+
+// 33. OTP Verification Log
+model OTPVerification {
+  id            String   @id @default(uuid())
+  email         String
+  code          String
+  institutionId String
+  expiresAt     DateTime
+  isVerified    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+}
+
+// 34. Student Guardian Profile
+model Guardian {
+  id                  String    @id @default(uuid())
+  fatherName          String?
+  fatherOccupation    String?
+  fatherPhone         String?
+  fatherEmail         String?
+  motherName          String?
+  motherOccupation    String?
+  motherPhone         String?
+  motherEmail         String?
+  guardianName        String
+  guardianRelation    String    // e.g. "UNCLE", "AUNT", "FATHER"
+  guardianPhone       String
+  guardianEmail       String
+  guardianAddress     String
+  emergencyContact    String
+  emergencyPhone      String
+  communicationPref   String    @default("EMAIL") // EMAIL, SMS, WHATSAPP
+  students            Student[]
+}
+
+// 35. Student Documents Checklist
+model StudentDocument {
+  id               String    @id @default(uuid())
+  studentId        String
+  student          Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  documentType     String    // "PASSPORT_PHOTO", "AADHAAR", "TRANSFER_CERTIFICATE", "MARK_LIST", "BIRTH_CERTIFICATE", "COMMUNITY_CERTIFICATE", "INCOME_CERTIFICATE", "SIGNATURE"
+  fileUrl          String
+  fileName         String
+  fileSize         Int
+  mimeType         String
+  uploadedBy       String
+  uploadedDate     DateTime  @default(now())
+  cloudStoragePath String
+  version          Int       @default(1)
+  replacedAt       DateTime?
+}
+
+// 36. Student Academic Performance
+model StudentAcademic {
+  id                    String   @id @default(uuid())
+  studentId             String   @unique
+  student               Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  cgpa                  Float    @default(0.0)
+  internalMarksJson     String   @default("[]") // JSON string of course internals
+  examMarksJson         String   @default("[]") // JSON string of semester exam marks
+  classRank             Int?
+  previousInstitution   String?
+  previousQualification String?
+  updatedAt             DateTime @updatedAt
+}
+
+// 37. Detailed Student Attendance Logs
+model StudentAttendance {
+  id           String   @id @default(uuid())
+  studentId    String
+  student      Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date         DateTime
+  status       String   // PRESENT, ABSENT, LATE, LEAVE
+  isLateEntry  Boolean  @default(false)
+  leaveReason  String?
+  markedBy     String
+  createdAt    DateTime @default(now())
+
+  @@index([studentId, date])
+}
+
+// 38. Student Fee Ledger
+model StudentFee {
+  id               String   @id @default(uuid())
+  studentId        String
+  student          Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  title            String
+  amount           Float
+  paidAmount       Float    @default(0.0)
+  dueDate          DateTime
+  status           String   // PAID, PENDING, OVERDUE, PARTIAL
+  paymentHistory   String   @default("[]") // JSON transaction log
+  createdAt        DateTime @default(now())
+}
+
+// 39. Student Certificates
+model StudentCertificate {
+  id               String   @id @default(uuid())
+  studentId        String
+  student          Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  title            String
+  issueDate        DateTime @default(now())
+  fileUrl          String
+  fileName         String
+  fileSize         Int
+  mimeType         String
+  uploadedBy       String
+  cloudStoragePath String
+}
+
+// 40. Extra-Curricular Activity Performance
+model StudentActivity {
+  id              String   @id @default(uuid())
+  studentId       String
+  student         Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  activityType    String   // "PRESENTATION", "WORKSHOP", "COMPETITION", "SEMINAR"
+  title           String
+  facultyScore    Float    @default(0.0)
+  peerScore       Float    @default(0.0)
+  finalScore      Float    @default(0.0)
+  leaderboardRank Int?
+  createdAt       DateTime @default(now())
+}
+
+// 41. Detailed Student Action Timeline Logs
+model StudentTimeline {
+  id        String   @id @default(uuid())
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  category  String   // "ADMISSION", "ATTENDANCE_UPDATE", "HOMEWORK_SUBMISSION", "ASSIGNMENT_SUBMISSION", "FEE_PAYMENT", "CERTIFICATE_GENERATED", "DOCUMENT_UPLOAD", "FACULTY_REMARK"
+  title     String
+  details   String?
+  timestamp DateTime @default(now())
+
+  @@index([studentId, category])
+}
+
+// 42. Institutional Transfers logs
+model StudentTransfer {
+  id                  String   @id @default(uuid())
+  studentId           String
+  student             Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  sourceInstitution   String
+  targetInstitution   String
+  transferDate        DateTime @default(now())
+  reason              String
+  status              String   // PENDING, APPROVED, REJECTED
+  approvedBy          String?
+}
+
+// 43. Faculty Subject Mapping
+model FacultySubject {
+  id           String   @id @default(uuid())
+  facultyId    String
+  faculty      Faculty  @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  subjectName  String
+  subjectCode  String
+  isPrimary    Boolean  @default(true)
+  semester     String
+  courseName   String
+  courseCode   String
+  createdAt    DateTime @default(now())
+
+  @@index([facultyId])
+}
+
+// 44. Faculty Class Allocations
+model FacultyClass {
+  id           String   @id @default(uuid())
+  facultyId    String
+  faculty      Faculty  @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  courseName   String
+  departmentId String
+  semester     String
+  section      String
+  isClassTeacher Boolean @default(false)
+  weeklyHours  Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@index([facultyId])
+}
+
+// 45. Faculty Attendance Log
+model FacultyAttendance {
+  id           String   @id @default(uuid())
+  facultyId    String
+  faculty      Faculty  @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  date         DateTime
+  status       String   // PRESENT, ABSENT, LEAVE, LATE, WORK_FROM_HOME
+  isLateEntry  Boolean  @default(false)
+  markedBy     String
+  createdAt    DateTime @default(now())
+
+  @@index([facultyId, date])
+}
+
+// 46. Faculty Leave Management
+model FacultyLeave {
+  id           String   @id @default(uuid())
+  facultyId    String
+  faculty      Faculty  @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  leaveType    String   // CASUAL, MEDICAL, EMERGENCY, VACATION, HALF_DAY
+  startDate    DateTime
+  endDate      DateTime
+  reason       String
+  status       String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  comments     String?
+  approvedBy   String?
+  createdAt    DateTime @default(now())
+
+  @@index([facultyId])
+}
+
+// 47. Faculty Performance Score Analytics
+model FacultyPerformance {
+  id                     String   @id @default(uuid())
+  facultyId              String
+  faculty                Faculty  @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  attendanceScore        Float    @default(100.0)
+  teachingHoursScore     Float    @default(0.0)
+  homeworkReviewRate     Float    @default(100.0)
+  assignmentReviewRate   Float    @default(100.0)
+  studentFeedbackRating  Float    @default(5.0) // Out of 5.0
+  recordedClassesUploads Int      @default(0)
+  activitiesManagedCount Int      @default(0)
+  overallPerformanceScore Float    @default(0.0)
+  monthlyRank            Int?
+  departmentRank         Int?
+  evaluatedMonth         String   // e.g. "2026-07"
+  createdAt              DateTime @default(now())
+
+  @@index([facultyId])
+}
+
+// 48. Faculty Documents Checklist
+model FacultyDocument {
+  id               String    @id @default(uuid())
+  facultyId        String
+  faculty          Faculty   @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  documentType     String    // "AADHAAR", "PAN", "EXPERIENCE_CERTIFICATE", "QUALIFICATION_CERTIFICATE", "APPOINTMENT_LETTER", "SIGNATURE"
+  fileUrl          String
+  fileName         String
+  fileSize         Int
+  mimeType         String
+  uploadedBy       String
+  uploadedDate     DateTime  @default(now())
+  cloudStoragePath String
+  version          Int       @default(1)
+  replacedAt       DateTime?
+
+  @@index([facultyId])
+}
+
+// 49. Faculty Documents Extra-Curricular Orchestrations
+model FacultyActivity {
+  id              String   @id @default(uuid())
+  facultyId       String
+  faculty         Faculty  @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  activityType    String   // "PRESENTATION", "SEMINAR", "WORKSHOP", "COMPETITION", "PROJECT"
+  title           String
+  description     String?
+  leaderboardRank Int?
+  createdAt       DateTime @default(now())
+
+  @@index([facultyId])
+}
+
+// 50. Faculty Weekly Timetable Schedules
+model FacultySchedule {
+  id               String   @id @default(uuid())
+  facultyId        String
+  faculty          Faculty  @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  dayOfWeek        Int      // 1 = Monday, 5 = Friday
+  timeSlot         String   // e.g. "09:00 AM - 10:00 AM"
+  classroom        String
+  subjectCode      String
+  courseName       String
+  section          String
+  type             String   // LECTURE, LAB, PRACTICAL, ONLINE, BREAK
+  createdAt        DateTime @default(now())
+
+  @@index([facultyId])
+}
+
+// 51. Faculty Audit Milestones timeline log
+model FacultyTimeline {
+  id        String   @id @default(uuid())
+  facultyId String
+  faculty   Faculty  @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  category  String   // "JOINED", "SUBJECT_ASSIGNED", "CLASS_ASSIGNED", "HOMEWORK_CREATED", "ASSIGNMENT_CREATED", "ATTENDANCE", "LEAVE_APPLIED", "VIDEO_UPLOADED", "PERFORMANCE_UPDATED"
+  title     String
+  details   String?
+  timestamp DateTime @default(now())
+
+  @@index([facultyId, category])
+}
+
+// 52. Academic Year configurations
+model AcademicYear {
+  id          String   @id @default(uuid())
+  name        String   @unique // e.g. "2026-2027"
+  startDate   DateTime
+  endDate     DateTime
+  status      String   @default("INACTIVE") // ACTIVE, INACTIVE, ARCHIVED
+  description String?
+  createdAt   DateTime @default(now())
+}
+
+// 53. Academic Programs
+model Program {
+  id           String     @id @default(uuid())
+  name         String     @unique // e.g. "BCA", "BTech"
+  duration     String     // e.g. "3 Years"
+  semestersCount Int      @default(6)
+  departmentId String
+  credits      Int        @default(120)
+  status       String     @default("ACTIVE") // ACTIVE, INACTIVE
+  description  String?
+  createdAt    DateTime   @default(now())
+}
+
+// 54. Semesters within Programs
+model Semester {
+  id             String   @id @default(uuid())
+  programName    String   // linked program e.g. "BCA"
+  semesterNumber Int      // e.g. 1, 2, 3
+  startDate      DateTime
+  endDate        DateTime
+  status         String   @default("ACTIVE") // ACTIVE, INACTIVE
+  creditsCount   Int      @default(20)
+  createdAt      DateTime @default(now())
+}
+
+// 55. Batches of students
+model Batch {
+  id          String   @id @default(uuid())
+  name        String   @unique // e.g. "2026 Batch", "Weekend Batch"
+  status      String   @default("ACTIVE")
+  createdAt   DateTime @default(now())
+}
+
+// 56. Class sections
+model Section {
+  id             String   @id @default(uuid())
+  name           String   // e.g. "Section A"
+  capacity       Int      @default(40)
+  classTeacherId String?
+  roomNumber     String?
+  createdAt      DateTime @default(now())
+}
+
+// 57. Classroom facilities
+model Classroom {
+  id         String   @id @default(uuid())
+  name       String   @unique // e.g. "Room 4A", "CS Lab 2"
+  capacity   Int      @default(60)
+  building   String
+  floor      String
+  facilities String   @default("[]") // JSON string of amenities (AC, Projector)
+  status     String   @default("ACTIVE") // ACTIVE, MAINTENANCE
+  createdAt  DateTime @default(now())
+}
+
+// 58. Timetable Entries
+model Timetable {
+  id          String   @id @default(uuid())
+  facultyId   String
+  subjectCode String
+  classroom   String
+  section     String
+  dayOfWeek   Int      // 1 = Mon, 5 = Fri
+  timeSlot    String   // "09:00 AM - 10:00 AM"
+  duration    Int      @default(60) // minutes
+  type        String   // LECTURE, LAB, ONLINE, HYBRID
+  createdAt   DateTime @default(now())
+}
+
+// 59. Course Allocation mappings
+model CourseAllocation {
+  id              String   @id @default(uuid())
+  facultyId       String
+  subjectCode     String
+  semester        String
+  batchName       String
+  section         String
+  weeklyHours     Int      @default(4)
+  maxWeeklyHours  Int      @default(20)
+  academicLoadPct Float    @default(100.0)
+  createdAt       DateTime @default(now())
+}
+
+// 60. Academic Calendar items
+model AcademicCalendar {
+  id          String   @id @default(uuid())
+  title       String   // e.g. "Semester End Exams"
+  type        String   // EXAM, HOLIDAY, EVENT, SEMINAR, WORKSHOP
+  startDate   DateTime
+  endDate     DateTime
+  description String?
+  createdAt   DateTime @default(now())
+}
+
+// 61. Curriculum Modules
+model Curriculum {
+  id          String   @id @default(uuid())
+  programName String
+  semester    Int
+  subjectCode String
+  credits     Int
+  modulesJson String   @default("[]") // JSON string of modules outline
+  resources   String   @default("[]") // JSON list of PDFs/references
+  createdAt   DateTime @default(now())
+}
+
+// 62. Exam Setup configurations
+model ExamSetup {
+  id           String   @id @default(uuid())
+  examName     String   // e.g. "Midterm Internals"
+  type         String   // INTERNAL, EXTERNAL, PRACTICAL, VIVA
+  maxMarks     Int      @default(100)
+  passingMarks Int      @default(40)
+  weightagePct Float    @default(30.0) // percentage contribution
+  durationMins Int      @default(120)
+  instructions String?
+  createdAt    DateTime @default(now())
+}
+
+// 63. Grading Schema
+model GradingSystem {
+  id          String   @id @default(uuid())
+  gradeName   String   // A+, A, B, etc.
+  minPct      Float    @default(0.0)
+  maxPct      Float    @default(100.0)
+  gradePoint  Float    @default(0.0)
+  remarks     String?
+  createdAt   DateTime @default(now())
+}
+
+// 64. Homework Attachment
+model HomeworkAttachment {
+  id               String   @id @default(uuid())
+  homeworkId       String
+  fileUrl          String
+  fileName         String
+  fileSize         Int
+  mimeType         String
+  uploadedDate     DateTime @default(now())
+}
+
+// 65. Submission Version History
+model SubmissionVersion {
+  id             String   @id @default(uuid())
+  submissionId   String   // links to HomeworkSubmission or AssignmentSubmission
+  versionNumber  Int
+  fileUrl        String
+  fileName       String
+  fileSize       Int
+  submittedAt    DateTime @default(now())
+}
+
+// 66. Assignment Attachment
+model AssignmentAttachment {
+  id               String   @id @default(uuid())
+  assignmentId     String
+  fileUrl          String
+  fileName         String
+  fileSize         Int
+  mimeType         String
+  uploadedDate     DateTime @default(now())
+}
+
+// 67. Rubrics for Evaluation
+model Rubric {
+  id           String           @id @default(uuid())
+  title        String
+  description  String?
+  createdAt    DateTime         @default(now())
+  criteria     RubricCriteria[]
+}
+
+// 68. Criteria for Rubrics
+model RubricCriteria {
+  id          String   @id @default(uuid())
+  rubricId    String
+  rubric      Rubric   @relation(fields: [rubricId], references: [id], onDelete: Cascade)
+  title       String   // e.g. "Presentation", "Code Quality"
+  description String?
+  maxPoints   Int
+  weightage   Float    @default(1.0)
+}
+
+// 70. Comments on Submissions
+model SubmissionComment {
+  id             String   @id @default(uuid())
+  submissionId   String   // links to homework/assignment submission
+  authorName     String
+  authorRole     String   // FACULTY, STUDENT
+  text           String
+  timestamp      DateTime @default(now())
+}
+
+// 71. Marks and rubrics details
+model SubmissionMarks {
+  id             String   @id @default(uuid())
+  submissionId   String
+  marksObtained  Float
+  isLatePenalty  Boolean  @default(false)
+  rubricScores   String   @default("{}") // JSON string of details
+  feedbackNotes  String?
+}
+
+// 72. Submission Milestone Timeline
+model SubmissionTimeline {
+  id             String   @id @default(uuid())
+  submissionId   String
+  status         String   // DRAFT, SUBMITTED, LATE, REVIEWED, APPROVED, REJECTED, RESUBMISSION
+  details        String?
+  timestamp      DateTime @default(now())
+}
+
+// 73. Student Groups for Assignments
+model StudentGroup {
+  id           String   @id @default(uuid())
+  name         String
+  leaderId     String?
+  maxMembers   Int      @default(5)
+  memberIds    String   @default("[]") // JSON list of student IDs
+  createdAt    DateTime @default(now())
+}
+
+// 74. Group submissions
+model GroupSubmission {
+  id           String   @id @default(uuid())
+  assignmentId String
+  groupId      String
+  submittedAt  DateTime @default(now())
+  status       String   @default("SUBMITTED")
+}
+
+// 75. Attendance Session for QR and GPS
+model AttendanceSession {
+  id               String   @id @default(uuid())
+  facultyId        String
+  subjectCode      String
+  classroom        String
+  dayOfWeek        Int
+  timeSlot         String
+  qrCodeToken      String?
+  expiryTime       DateTime?
+  locationCoords   String?  // Latitude, Longitude GPS boundaries
+  createdAt        DateTime @default(now())
+}
+
+// 76. Attendance Record (re-defined or added)
+model AttendanceRecord {
+  id               String   @id @default(uuid())
+  studentId        String
+  sessionId        String
+  status           String   // PRESENT, ABSENT, LATE, LEAVE, DUTY_LEAVE, MEDICAL_LEAVE, WORKSHOP
+  markedAt         DateTime @default(now())
+  remarks          String?
+  locationChecked  Boolean  @default(false)
+}
+
+// 77. Student Leave Request
+model LeaveRequest {
+  id               String   @id @default(uuid())
+  studentId        String
+  leaveType        String   // MEDICAL, SICK, CASUAL, DUTY
+  reason           String
+  fromDate         DateTime
+  toDate           DateTime
+  status           String   // PENDING, APPROVED, REJECTED
+  comments         String?
+  certificateUrl   String?
+  createdAt        DateTime @default(now())
+}
+
+// 78. Student Activities (Presentation, Competition, Hackathon, etc.)
+model Activity {
+  id               String   @id @default(uuid())
+  title            String
+  description      String
+  department       String
+  course           String
+  semester         String
+  section          String
+  facultyId        String
+  date             DateTime
+  venue            String
+  maxMarks         Int      @default(100)
+  evaluationType   String   // FACULTY_ONLY, PEER_REVIEW, HYBRID
+  activityHours    Int      @default(2)
+  certificateUrl   String?  // Template background URL
+  createdAt        DateTime @default(now())
+}
+
+// 79. Student Activity Submissions
+model ActivitySubmission {
+  id               String   @id @default(uuid())
+  activityId       String
+  studentId        String
+  fileUrl          String
+  fileName         String
+  submittedAt      DateTime @default(now())
+  status           String   @default("SUBMITTED") // SUBMITTED, EVALUATED
+}
+
+// 80. Faculty Evaluation details
+model FacultyEvaluation {
+  id               String   @id @default(uuid())
+  submissionId     String
+  presentationSkill Float
+  knowledge        Float
+  communication    Float
+  confidence       Float
+  creativity       Float
+  practicalApp     Float
+  timeManagement   Float
+  qaHandling       Float
+  score            Float
+  comments         String?
+}
+
+// 81. Peer Evaluations duplicate removed
+
+// 82. Combined Activities Scores
+model ActivityScore {
+  id               String   @id @default(uuid())
+  submissionId     String
+  facultyScore     Float
+  peerScore        Float
+  finalScore       Float
+  grade            String
+  remarks          String?
+}
+
+// 83. Leaderboard standings
+model Leaderboard {
+  id               String   @id @default(uuid())
+  studentId        String
+  rank             Int
+  activityHours    Int
+  scoreAverage     Float
+  periodType       String   // WEEKLY, MONTHLY, SEMESTER, OVERALL
+  updatedAt        DateTime @default(now())
+}
+
+// 84. Certificates issued duplicate removed
+
+// 85. Attendance Analytics cache
+model AttendanceAnalytics {
+  id               String   @id @default(uuid())
+  periodDate       DateTime
+  totalPresent     Int
+  totalAbsent      Int
+  totalLate        Int
+  totalLeave       Int
+}
+
+// 86. Notification templates
+model NotificationTemplate {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  subject     String
+  body        String
+  channel     String   // IN_APP, EMAIL, SMS, WHATSAPP, PUSH
+  createdAt   DateTime @default(now())
+}
+
+// 87. Backup logs
+model Backup {
+  id          String   @id @default(uuid())
+  fileName    String
+  fileSize    Int
+  status      String   // COMPLETED, FAILED
+  triggeredBy String
+  createdAt   DateTime @default(now())
+}
+
+// 88. API Keys
+model APIKey {
+  id          String   @id @default(uuid())
+  name        String
+  prefix      String   // e.g. sk_live_
+  keyHash     String   @unique
+  role        String   @default("READ") // READ, WRITE, ADMIN
+  expiresAt   DateTime?
+  createdAt   DateTime @default(now())
+}
+
+// 89. Webhook subscriptions
+model Webhook {
+  id          String   @id @default(uuid())
+  url         String
+  eventTypes  String   // JSON string of events e.g. ["student.created"]
+  secret      String
+  status      String   @default("ACTIVE") // ACTIVE, INACTIVE
+  createdAt   DateTime @default(now())
+}
+
+// 90. Third-Party Integrations
+model Integration {
+  id          String   @id @default(uuid())
+  name        String   @unique // e.g. "Google Calendar", "Razorpay"
+  provider    String
+  connected   Boolean  @default(false)
+  settingsJson String  @default("{}")
+  updatedAt   DateTime @updatedAt
+}
+
+// 91. Security Policy configs
+model SecurityPolicy {
+  id              String   @id @default(uuid())
+  policyName      String   @unique
+  twoFactorActive Boolean  @default(false)
+  sessionTimeout  Int      @default(30) // in minutes
+  maxLoginAttempts Int     @default(5)
+  allowedIPs      String   @default("[]") // JSON string list of IPs
+  passwordAgeDays Int      @default(90)
+}
+
+// 92. Global System settings
+model SystemSetting {
+  id             String   @id @default(uuid())
+  appName        String   @default("Skillage ERP")
+  brandPrimary   String   @default("#0D2348")
+  brandSecondary String   @default("#1AB5A4")
+  brandAccent    String   @default("#2F80ED")
+  maintenanceMode Boolean  @default(false)
+  sessionTimeout Int      @default(30)
+}
+
+// 93. Custom Institution setting
+model InstitutionSetting {
+  id            String   @id @default(uuid())
+  institutionId String   @unique
+  timezone      String   @default("UTC")
+  currency      String   @default("INR")
+  dateFormat    String   @default("DD-MM-YYYY")
+  themeName     String   @default("light")
+}
+
+// 94. Multi-institution billing subscriptions
+model Subscription {
+  id            String   @id @default(uuid())
+  institutionId String   @unique
+  planName      String   // BASIC, GROWTH, ENTERPRISE
+  status        String   // ACTIVE, PAST_DUE, CANCELLED
+  price         Float
+  storageLimitGb Int     @default(50)
+  expiryDate    DateTime
+  createdAt     DateTime @default(now())
+}

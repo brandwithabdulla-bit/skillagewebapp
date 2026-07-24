@@ -1,0 +1,83 @@
+# ────────────────────────────────────────────────────────────────────────
+# Skillage ERP — Docker Compose (Production)
+# Usage: docker-compose -f docker-compose.yml up -d
+# ────────────────────────────────────────────────────────────────────────
+
+version: "3.9"
+
+services:
+  # ── Next.js Application ─────────────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: skillage-erp-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env.local
+    environment:
+      - NODE_ENV=production
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - skillage-network
+    volumes:
+      - uploads:/app/uploads
+
+  # ── PostgreSQL Database ──────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: skillage-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: skillage_erp
+      POSTGRES_USER: skillage
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-skillage_secure_pass}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - skillage-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skillage -d skillage_erp"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis Cache ──────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: skillage-redis
+    restart: unless-stopped
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    networks:
+      - skillage-network
+
+  # ── Nginx Reverse Proxy ──────────────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: skillage-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/ssl/certs:ro
+    depends_on:
+      - app
+    networks:
+      - skillage-network
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads:
+
+networks:
+  skillage-network:
+    driver: bridge

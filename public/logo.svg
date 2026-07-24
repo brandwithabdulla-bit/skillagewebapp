@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" fill="none">
+  <!-- Teal Dot -->
+  <circle cx="48" cy="18" r="10" fill="#00BBA7"/>
+
+  <!-- Navy Mark -->
+  <path d="M 30 46
+           L 39 28
+           C 41 24 46 23 49 27
+           C 51 30 50 35 46 39
+           L 38 46
+           C 36 48 36 51 38 53
+           L 40 55
+           C 42 57 41 62 37 64
+           L 30 69
+           C 26 71 22 69 22 64
+           L 22 55
+           C 22 50 26 47 30 46 Z" 
+        fill="#0B192C"/>
+
+  <!-- "skill" in navy -->
+  <text x="68" y="58"
+    font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+    font-weight="800"
+    font-size="44"
+    fill="#0B192C"
+    letter-spacing="-1.5">skill</text>
+
+  <!-- "age" in teal -->
+  <text x="178" y="58"
+    font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+    font-weight="800"
+    font-size="44"
+    fill="#00BBA7"
+    letter-spacing="-1.5">age</text>
+</svg>

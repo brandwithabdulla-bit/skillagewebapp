@@ -1,0 +1,37 @@
+{
+  "name": "Skillage ERP",
+  "short_name": "Skillage",
+  "description": "Enterprise Educational ERP & Learning Management System",
+  "start_url": "/login",
+  "display": "standalone",
+  "background_color": "#0D121E",
+  "theme_color": "#1AB5A4",
+  "orientation": "portrait-primary",
+  "categories": ["education", "productivity", "business"],
+  "lang": "en",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "48x48",
+      "type": "image/x-icon"
+    }
+  ],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Student Dashboard",
+      "url": "/students/dashboard",
+      "description": "Open the student management dashboard"
+    },
+    {
+      "name": "Faculty Management",
+      "url": "/faculties/dashboard",
+      "description": "Open the faculty management dashboard"
+    },
+    {
+      "name": "Attendance",
+      "url": "/attendance-activities/attendance",
+      "description": "Mark and review attendance"
+    }
+  ]
+}
