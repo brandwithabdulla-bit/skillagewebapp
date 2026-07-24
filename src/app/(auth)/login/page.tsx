@@ -11,8 +11,7 @@ import {
   Mail, Lock, Eye, EyeOff, CheckCircle, HelpCircle, 
   ChevronRight, ArrowLeft, Building, Users, GraduationCap, 
   PlayCircle, LogIn, Key, Loader2, AlertCircle, Laptop,
-  Phone, Globe, MapPin, TrendingUp, Palette, Film, Cpu, Code2, 
-  CreditCard, Building2, Share2, ExternalLink, RefreshCw
+  Phone, Globe, MapPin, ExternalLink, RefreshCw
 } from "lucide-react";
 import { useAuth, Role } from "@/providers/auth-provider";
 import { Button } from "@/components/ui/button";
@@ -21,7 +20,7 @@ import { Modal } from "@/components/ui/modal";
 import { PasswordStrength } from "@/components/ui/password-strength";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { SKILLAGE_CONTACT, OFFICIAL_SKILLAGE_COURSES, SkillageCourse } from "@/lib/skillage-data-service";
+import { SKILLAGE_CONTACT } from "@/lib/skillage-data-service";
 
 // Wizard Steps
 type AuthStep = "welcome" | "portal" | "login" | "forgot" | "otp" | "reset" | "success";
@@ -75,10 +74,6 @@ const PORTALS: PortalOption[] = [
     redirect: "/videos",
   },
 ];
-
-const COURSE_ICON_MAP: Record<string, React.ElementType> = {
-  TrendingUp, Building2, CreditCard, Palette, Film, Code2, Cpu, Share2
-};
 
 const loginSchema = z.object({
   email: z.string().email({ message: "Invalid email address" }),
@@ -328,105 +323,57 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen w-full flex bg-background-site dark:bg-background-site select-none overflow-hidden font-sans">
       
-      {/* ── LEFT PANEL: CLEAN & FOCUSED SKILLAGE PORTAL BRANDING ── */}
+      {/* ── LEFT PANEL: MINIMAL SKILLAGE BRANDING (WELCOME ONLY) ── */}
       <div className="hidden lg:flex lg:w-1/2 bg-primary p-8 lg:p-12 flex-col justify-between relative overflow-y-auto no-scrollbar border-r border-border-site/20">
         <div className="absolute inset-0 opacity-5 bg-[linear-gradient(to_right,#808080_1px,transparent_1px),linear-gradient(to_bottom,#808080_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none" />
         <div className="absolute -top-[30%] -left-[30%] w-[80%] h-[80%] rounded-full bg-secondary/15 blur-[120px] pointer-events-none" />
 
-        <div className="space-y-8 relative z-10 my-auto py-4">
-          
-          {/* PROMINENT LOGO & SUBTITLE */}
-          <div className="flex items-center gap-4 text-left">
-            <div className="h-16 w-16 rounded-2xl bg-white p-2.5 shadow-premium flex items-center justify-center flex-shrink-0">
-              <Image
-                src="/logo-mark.svg"
-                alt="Skillage Logo"
-                width={52}
-                height={52}
-                className="w-full h-full object-contain"
-                priority
-              />
-            </div>
-            <div className="flex flex-col text-left">
-              <h2 className="font-black text-2xl tracking-tight text-white leading-tight">
-                Skillage Edu Venture LLP
-              </h2>
-              <p className="text-xs text-secondary font-bold tracking-wide mt-1 flex items-center gap-1">
-                <MapPin className="h-3.5 w-3.5" /> Malappuram, Kerala
-              </p>
-            </div>
+        {/* PROMINENT HEADER LOGO */}
+        <div className="flex items-center gap-4 text-left relative z-10">
+          <div className="h-16 w-16 rounded-2xl bg-white p-2.5 shadow-premium flex items-center justify-center flex-shrink-0">
+            <Image
+              src="/logo-mark.svg"
+              alt="Skillage Logo"
+              width={52}
+              height={52}
+              className="w-full h-full object-contain"
+              priority
+            />
           </div>
-
-          {/* ABOUT SKILLAGE */}
-          <div className="space-y-3 text-left">
-            <h1 className="text-3xl font-black text-white leading-tight tracking-tight">
-              Welcome to Skillage ERP Portal
-            </h1>
-            <p className="text-xs text-gray-300 leading-relaxed font-medium max-w-lg">
-              Skillage Edu Venture LLP is a career-focused academic institution helping students master industry skills through professional diploma programs, practical training, live projects, and placement assistance.
+          <div className="flex flex-col text-left">
+            <h2 className="font-black text-2xl tracking-tight text-white leading-tight">
+              Skillage Edu Venture LLP
+            </h2>
+            <p className="text-xs text-secondary font-bold tracking-wide mt-1 flex items-center gap-1">
+              <MapPin className="h-3.5 w-3.5" /> Malappuram, Kerala
             </p>
           </div>
+        </div>
 
-          {/* OFFICIAL SKILLAGE COURSE CATALOGUE */}
-          <div className="space-y-3.5 text-left">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-white flex items-center gap-2">
-                <GraduationCap className="h-4 w-4 text-secondary" /> Official Course Programs
-              </h3>
-              <a
-                href="https://skillage.in/courses/"
-                target="_blank"
-                rel="noreferrer"
-                className="text-[11px] font-bold text-secondary hover:underline flex items-center gap-1"
-              >
-                skillage.in/courses <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
+        {/* WELCOME TO SKILLAGE ONLY */}
+        <div className="space-y-4 text-left relative z-10 my-auto max-w-lg">
+          <h1 className="text-4xl font-black text-white leading-tight tracking-tight">
+            Welcome to Skillage
+          </h1>
+          <p className="text-sm text-gray-300 leading-relaxed font-medium">
+            Skillage Edu Venture LLP is a career-focused learning platform helping students build practical skills through industry-oriented training, live projects, mentorship, internships, and placement support.
+          </p>
+        </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {OFFICIAL_SKILLAGE_COURSES.map((course: SkillageCourse) => {
-                const IconComp = COURSE_ICON_MAP[course.iconName] || TrendingUp;
-                return (
-                  <div
-                    key={course.id}
-                    className="p-3.5 rounded-xl bg-white/10 border border-white/10 hover:bg-white/15 transition-all text-left space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="p-1.5 rounded-lg bg-secondary/20 text-secondary flex-shrink-0">
-                        <IconComp className="h-4 w-4" />
-                      </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-secondary">
-                        {course.duration}
-                      </span>
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-white leading-tight">{course.title}</h4>
-                      <p className="text-[10px] text-gray-300 mt-1 leading-relaxed line-clamp-2 font-medium">
-                        {course.description}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* CLICKABLE CONTACT INFORMATION */}
-          <div className="pt-4 border-t border-white/15 flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-gray-300">
-            <a href={`tel:${SKILLAGE_CONTACT.phone}`} className="hover:text-white flex items-center gap-1.5 transition-colors">
-              <Phone className="h-3.5 w-3.5 text-secondary" /> {SKILLAGE_CONTACT.phone}
-            </a>
-            <a href={SKILLAGE_CONTACT.website} target="_blank" rel="noreferrer" className="hover:text-white flex items-center gap-1.5 transition-colors">
-              <Globe className="h-3.5 w-3.5 text-secondary" /> skillage.in
-            </a>
-            <a href={`mailto:${SKILLAGE_CONTACT.email}`} className="hover:text-white flex items-center gap-1.5 transition-colors">
-              <Mail className="h-3.5 w-3.5 text-secondary" /> {SKILLAGE_CONTACT.email}
-            </a>
-            <span className="flex items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5 text-secondary" /> {SKILLAGE_CONTACT.address}
-            </span>
-          </div>
-
+        {/* CLICKABLE CONTACT FOOTER */}
+        <div className="pt-4 border-t border-white/15 flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-gray-300 relative z-10">
+          <a href={`tel:${SKILLAGE_CONTACT.phone}`} className="hover:text-white flex items-center gap-1.5 transition-colors">
+            <Phone className="h-3.5 w-3.5 text-secondary" /> {SKILLAGE_CONTACT.phone}
+          </a>
+          <a href={SKILLAGE_CONTACT.website} target="_blank" rel="noreferrer" className="hover:text-white flex items-center gap-1.5 transition-colors">
+            <Globe className="h-3.5 w-3.5 text-secondary" /> skillage.in
+          </a>
+          <a href={`mailto:${SKILLAGE_CONTACT.email}`} className="hover:text-white flex items-center gap-1.5 transition-colors">
+            <Mail className="h-3.5 w-3.5 text-secondary" /> {SKILLAGE_CONTACT.email}
+          </a>
+          <span className="flex items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5 text-secondary" /> {SKILLAGE_CONTACT.address}
+          </span>
         </div>
       </div>
 
