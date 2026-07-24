@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Root `/` redirects to main dashboard
+// Root `/` redirects to login page
 export default function RootPage() {
-  redirect("/students/dashboard");
+  redirect("/login");
 }
